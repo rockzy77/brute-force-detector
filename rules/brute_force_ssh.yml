@@ -1,0 +1,56 @@
+title: SSH Brute Force followed by Successful Login
+id: 8f2c9b1a-3d4e-4a6b-9c7d-1a2b3c4d5e6f
+status: experimental
+description: >
+  Detects a burst of failed SSH authentication attempts from a single source
+  IP within a short window, immediately followed by a successful login from
+  that same IP — a strong indicator of a successful brute-force / credential
+  stuffing attack rather than a simple failed-login nuisance.
+references:
+  - https://attack.mitre.org/techniques/T1110/
+author: Ali Mohammed Manzoor
+date: 2026/08/18
+tags:
+  - attack.credential_access
+  - attack.t1110
+logsource:
+  product: linux
+  service: sshd
+detection:
+  failed_login:
+    message|contains: 'Failed password'
+  successful_login:
+    message|contains: 'Accepted password'
+  timeframe: 2m
+  condition: failed_login | count() by src_ip >= 8 followed by successful_login same src_ip within 5m
+falsepositives:
+  - Legitimate user who mistyped their password many times before succeeding
+    (rare in practice above the 8-attempt / 2-minute threshold)
+  - Shared jump-box / NAT gateway IP with many legitimate users
+level: critical
+---
+title: Multiple Failed SSH Logins (Brute Force Attempt)
+id: 1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e
+status: experimental
+description: >
+  Detects >= 8 failed SSH login attempts from a single source IP within a
+  2-minute window, regardless of outcome. Lower severity than the
+  brute-force-then-success rule; flags reconnaissance / unsuccessful attacks.
+references:
+  - https://attack.mitre.org/techniques/T1110/
+author: Ali Mohammed Manzoor
+date: 2026/08/18
+tags:
+  - attack.credential_access
+  - attack.t1110
+logsource:
+  product: linux
+  service: sshd
+detection:
+  selection:
+    message|contains: 'Failed password'
+  timeframe: 2m
+  condition: selection | count() by src_ip >= 8
+falsepositives:
+  - Misconfigured automated service retrying with a stale credential
+level: high
